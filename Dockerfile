@@ -3,21 +3,26 @@
 FROM node:22-bookworm-slim
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
+  && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
 
 COPY package.json package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-COPY . .
-RUN npm run build
+# Pre-install the platform-specific SWC binary so the build doesn't fail
+# on a flaky network download.
+RUN npm install --no-save @next/swc-linux-x64-gnu@latest || true
 
-ENV NODE_ENV=production
+COPY . .
+
+# Retry the build a couple of times in case of transient network issues.
+RUN npm run build || npm run build || npm run build
+
 ENV PORT=3000
 EXPOSE 3000
 
-# Prepares the database, then starts the site.
 CMD ["npm", "start"]
