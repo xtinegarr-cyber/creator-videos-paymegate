@@ -1,94 +1,152 @@
-import { query, queryOne } from "./db";
-import { hashPassword } from "./passwords";
+// Small helpers with no dependencies, shared by server and client code.
 
-/** Finds an account by username (admin-made) or email (bought VIP). */
-export function findUserByLogin(login) {
-  const value = String(login || "").trim().toLowerCase();
-  if (!value) return null;
-  return queryOne("SELECT * FROM users WHERE username = $1 OR lower(email) = $1 LIMIT 1", [value]);
+export const NEW_BADGE_HOURS = 72;
+
+const compact = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** 950 -> "950 views", 12_400 -> "12.4K views", 1 -> "1 view" */
+export function formatViews(count) {
+  const n = Number(count) || 0;
+  const label = n === 1 ? "view" : "views";
+  return `${n < 1000 ? n : compact.format(n)} ${label}`;
 }
 
-export function findUserById(id) {
-  return queryOne("SELECT * FROM users WHERE id = $1", [id]);
+/** True during the first 72 hours after a creator profile is created. */
+export function isNew(createdAt, now = Date.now()) {
+  const created = new Date(createdAt).getTime();
+  if (Number.isNaN(created)) return false;
+  return now - created < NEW_BADGE_HOURS * 60 * 60 * 1000;
 }
 
 /**
- * Creates a member account. Returns null if the username or email already belongs to someone.
- * lifetime: true = permanent VIP (for paid users).
+ * A creator's web address: "gamercool 123" -> "gamercool_123".
  */
-export async function createUser({
-  username = null,
-  email = null,
-  password,
-  lifetime = false,
-}) {
-  const passwordHash = await hashPassword(password);
-  return queryOne(
-    `INSERT INTO users (username, email, password_hash, role, vip_lifetime)
-     VALUES ($1, $2, $3, 'member', $4)
-     ON CONFLICT DO NOTHING
-     RETURNING *`,
-    [username, email, passwordHash, lifetime],
+export function slugify(name) {
+  const slug = String(name)
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+  return slug || "creator";
+}
+
+export const RESERVED_SLUGS = new Set([
+  "admin", "login", "logout", "signup", "register", "vip", "account", "api",
+  "search", "settings", "help", "support", "about", "terms", "privacy",
+  "creators", "creator", "media", "static", "assets", "public",
+  "favicon", "robots", "sitemap", "_next",
+]);
+
+export const SLUG_PATTERN = /^[a-z0-9_]{1,64}$/;
+
+export function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+function siteTimeZone() {
+  const wanted = (typeof process !== "undefined" && process.env?.ADMIN_TIMEZONE) || "America/Chicago";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: wanted });
+    return wanted;
+  } catch {
+    return "America/Chicago";
+  }
+}
+export const SITE_TIME_ZONE = siteTimeZone();
+
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: SITE_TIME_ZONE,
+});
+
+export function formatDate(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : dateFormat.format(d);
+}
+
+export function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = n / 1024;
+  let i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[i]}`;
+}
+
+export function initials(name) {
+  return (
+    String(name)
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] || "")
+      .join("")
+      .toUpperCase() || "?"
   );
 }
 
-/** Everyone who has or had VIP, newest first, for the admin panel. */
-export function listVipMembers() {
-  return query(
-    `SELECT id, username, email, vip_until, vip_lifetime, created_at,
-            (vip_lifetime OR vip_until > now()) AS active,
-            (EXISTS (SELECT 1 FROM vip_orders WHERE claimed_by = users.id)) AS via_payment
-       FROM users
-      WHERE role = 'member' AND (vip_lifetime OR vip_until IS NOT NULL)
-      ORDER BY created_at DESC`,
-  );
+export const TITLE_MAX = 120;
+
+export function cleanTitle(value) {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX).trim();
+  return text || null;
 }
 
-export async function deleteMember(id) {
-  await query("DELETE FROM users WHERE id = $1 AND role = 'member'", [id]);
+export function titleSlug(title) {
+  const slug = String(title ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (slug.length <= 70) return slug;
+  const cut = slug.slice(0, 71);
+  return cut.slice(0, cut.lastIndexOf("-") > 30 ? cut.lastIndexOf("-") : 70).replace(/-+$/, "");
 }
 
-/** Grants permanent VIP to an existing member. */
-export async function grantLifetimeVip(userId) {
-  await query(
-    `UPDATE users SET vip_lifetime = true WHERE id = $1 AND role = 'member'`,
-    [userId],
-  );
+export function mediaPath(creatorSlug, media) {
+  const words = media.kind === "video" ? titleSlug(media.title) : "";
+  return `/${creatorSlug}/${Number(media.id)}${words ? `-${words}` : ""}`;
 }
 
-// ---- Paid orders waiting for the buyer to create their account ----
-
-/** Remembers a paid order. Safe to call more than once. */
-export function saveOrder({ orderId, externalId, email, amount }) {
-  return query(
-    `INSERT INTO vip_orders (order_id, external_id, email, amount)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (order_id) DO NOTHING`,
-    [orderId, externalId, email, amount],
-  );
+export function mediaIdFromParam(value) {
+  const match = /^(\d{1,15})(?:-[a-z0-9-]*)?$/i.exec(String(value ?? ""));
+  return match ? Number(match[1]) : null;
 }
 
-export function getOrder(externalId) {
-  return queryOne("SELECT * FROM vip_orders WHERE external_id = $1", [externalId]);
+export function displayTitle(title, creatorName, kind) {
+  if (kind === "image") return `${creatorName} photo`;
+  return title || `${creatorName} video`;
 }
 
-/** Marks an order as used. False if someone already used it. */
-export async function markOrderClaimed(externalId, userId) {
-  const rows = await query(
-    `UPDATE vip_orders SET claimed_by = $2, claimed_at = now()
-      WHERE external_id = $1 AND claimed_at IS NULL
-      RETURNING external_id`,
-    [externalId, userId],
-  );
-  return rows.length > 0;
+export function isoDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}${s || (!h && !m) ? `${s}S` : ""}`;
 }
 
-/** People who paid but haven't created their login yet. */
-export function listUnclaimedOrders() {
-  return query(
-    `SELECT external_id, email, created_at FROM vip_orders
-      WHERE claimed_at IS NULL
-      ORDER BY created_at DESC
-      LIMIT 50`,
-  );
+export function endOfDay(dateText) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateText))) return null;
+  const wall = Date.parse(`${dateText}T23:59:59Z`);
+  if (Number.isNaN(wall)) return null;
+  return new Date(wall);
 }
