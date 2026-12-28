@@ -1,10 +1,11 @@
-// PayMeGate order creation and handling for $20 / 30-day VIP.
+// PayMeGate order creation and handling for $19.99 lifetime VIP.
 // Docs: https://www.paymegate.com/developers/api
 
-import { createUser, findUserById, grantVipDays, saveOrder, getOrder, markOrderClaimed, deleteMember } from "./members";
-import { VIP_DAYS } from "./vip";
+import { createUser, findUserById, grantLifetimeVip, saveOrder, getOrder, markOrderClaimed, deleteMember } from "./members";
+import { VIP_PRICE_LABEL } from "./vip";
 
 const API_BASE = "https://api.paymegate.com";
+const VIP_AMOUNT = 19.99;
 
 export function paymegateConfigured() {
   return Boolean(process.env.PAYMEGATE_API_KEY);
@@ -27,15 +28,15 @@ async function api(path, options = {}) {
 }
 
 /**
- * Starts a $20 VIP order and returns the PayMeGate checkout URL.
+ * Starts a $19.99 lifetime VIP order and returns the PayMeGate checkout URL.
  */
 export async function createVipOrder(viewer, baseUrl) {
   const externalId = `vip-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const body = {
-    amount: 20,
+    amount: VIP_AMOUNT,
     currency: "USD",
     paymentMethodsKeys: ["*"],
-    description: "LatinaLeaks VIP - 30 days",
+    description: `LatinaLeaks VIP - Lifetime (${VIP_PRICE_LABEL})`,
     externalId,
     backUrl: `${baseUrl}/vip/success?order_id=${externalId}`,
     metadata: {
@@ -46,31 +47,31 @@ export async function createVipOrder(viewer, baseUrl) {
   if (viewer?.email) body.customer = { email: viewer.email };
 
   const data = await api("/v1/orders", { method: "POST", body: JSON.stringify(body) });
-  await saveOrder({ orderId: data.order?.id || externalId, externalId, email: viewer?.email || null, amount: 20 });
+  await saveOrder({ orderId: data.order?.id || externalId, externalId, email: viewer?.email || null, amount: VIP_AMOUNT });
   return data.checkoutUrl;
 }
 
 /**
  * Handles a paid order from the webhook.
- * Grants 30 days of VIP.
+ * Grants permanent VIP.
  */
 export async function handlePaidOrder(payload) {
-  const externalId = payload.externalId;
+  const externalId = payload.externalId || payload.order?.externalId;
   if (!externalId) return null;
 
   const order = await getOrder(externalId);
   if (!order || order.claimed_at) return order;
 
-  const userId = Number(payload.metadata?.userId);
+  const userId = Number(payload.metadata?.userId || payload.order?.metadata?.userId);
   if (Number.isInteger(userId) && userId > 0) {
-    await grantVipDays(userId, VIP_DAYS);
+    await grantLifetimeVip(userId);
     await markOrderClaimed(externalId, userId);
   }
   return getOrder(externalId);
 }
 
 /**
- * After paying: creates the buyer's login with 30 days VIP.
+ * After paying: creates the buyer's login with permanent VIP.
  */
 export async function claimOrder({ externalId, email, password }) {
   const order = await getOrder(externalId);
@@ -82,7 +83,7 @@ export async function claimOrder({ externalId, email, password }) {
   const user = await createUser({
     email,
     password,
-    vipDays: VIP_DAYS,
+    lifetime: true,
   });
   if (!user) return { error: "That email already has an account. Log in with it, then open this page again." };
 

@@ -1,6 +1,5 @@
 import { query, queryOne } from "./db";
 import { hashPassword } from "./passwords";
-import { VIP_DAYS } from "./vip";
 
 /** Finds an account by username (admin-made) or email (bought VIP). */
 export function findUserByLogin(login) {
@@ -15,33 +14,32 @@ export function findUserById(id) {
 
 /**
  * Creates a member account. Returns null if the username or email already belongs to someone.
- * vipDays: number of days of VIP to grant (default 30 for paid users).
+ * lifetime: true = permanent VIP (for paid users).
  */
 export async function createUser({
   username = null,
   email = null,
   password,
-  vipDays = 0,
+  lifetime = false,
 }) {
   const passwordHash = await hashPassword(password);
-  const vipUntil = vipDays > 0 ? new Date(Date.now() + vipDays * 24 * 60 * 60 * 1000).toISOString() : null;
   return queryOne(
-    `INSERT INTO users (username, email, password_hash, role, vip_until)
+    `INSERT INTO users (username, email, password_hash, role, vip_lifetime)
      VALUES ($1, $2, $3, 'member', $4)
      ON CONFLICT DO NOTHING
      RETURNING *`,
-    [username, email, passwordHash, vipUntil],
+    [username, email, passwordHash, lifetime],
   );
 }
 
 /** Everyone who has or had VIP, newest first, for the admin panel. */
 export function listVipMembers() {
   return query(
-    `SELECT id, username, email, vip_until, created_at,
-            (vip_until > now()) AS active,
+    `SELECT id, username, email, vip_until, vip_lifetime, created_at,
+            (vip_lifetime OR vip_until > now()) AS active,
             (EXISTS (SELECT 1 FROM vip_orders WHERE claimed_by = users.id)) AS via_payment
        FROM users
-      WHERE role = 'member' AND vip_until IS NOT NULL
+      WHERE role = 'member' AND (vip_lifetime OR vip_until IS NOT NULL)
       ORDER BY created_at DESC`,
   );
 }
@@ -50,13 +48,11 @@ export async function deleteMember(id) {
   await query("DELETE FROM users WHERE id = $1 AND role = 'member'", [id]);
 }
 
-/** Extends or sets VIP for an existing member (adds days from now or from current end). */
-export async function grantVipDays(userId, days = VIP_DAYS) {
+/** Grants permanent VIP to an existing member. */
+export async function grantLifetimeVip(userId) {
   await query(
-    `UPDATE users
-        SET vip_until = GREATEST(COALESCE(vip_until, now()), now()) + ($2 || ' days')::interval
-      WHERE id = $1 AND role = 'member'`,
-    [userId, days],
+    `UPDATE users SET vip_lifetime = true WHERE id = $1 AND role = 'member'`,
+    [userId],
   );
 }
 

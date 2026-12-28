@@ -1,5 +1,6 @@
 -- Safe to run on every start: everything uses IF NOT EXISTS.
 -- Reddit claims and admin notepad have been removed.
+-- VIP is permanent (lifetime) after a successful PayMeGate payment.
 
 CREATE TABLE IF NOT EXISTS users (
   id            BIGSERIAL PRIMARY KEY,
@@ -7,12 +8,14 @@ CREATE TABLE IF NOT EXISTS users (
   email         TEXT,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
-  -- VIP until this timestamp (set to now() + 30 days on successful PayMeGate payment).
+  -- Permanent VIP when true (set on successful payment). vip_until kept for any admin-added temporary access.
+  vip_lifetime  BOOLEAN NOT NULL DEFAULT false,
   vip_until     TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (username IS NOT NULL OR email IS NOT NULL)
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS vip_lifetime BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE users ALTER COLUMN username DROP NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
 
