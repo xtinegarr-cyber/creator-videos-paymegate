@@ -41,6 +41,7 @@ export default async function AdminPage() {
     id: Number(m.id),
     login: m.username ?? m.email,
     active: Boolean(m.active),
+    lifetime: Boolean(m.vip_lifetime),
     vipUntil: m.vip_until ? new Date(m.vip_until).toISOString() : null,
     viaPayment: Boolean(m.via_payment),
     createdAt: new Date(m.created_at).toISOString(),

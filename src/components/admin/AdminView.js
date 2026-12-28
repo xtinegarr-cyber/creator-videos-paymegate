@@ -115,13 +115,14 @@ function CreatorRow({ creator, storageReady }) {
 }
 
 function vipLabel(m) {
+  if (m.lifetime) return { label: "Lifetime VIP", tone: "text-[#9be4b8]" };
   if (m.active) return { label: `Until ${formatDate(m.vipUntil)}`, tone: "text-[#9be4b8]" };
   return { label: m.vipUntil ? `Ended ${formatDate(m.vipUntil)}` : "No VIP", tone: "text-muted" };
 }
 
 function paymentLabel(m) {
   if (!m.viaPayment) return "Added by admin";
-  return `Paid ${VIP_PRICE_LABEL} (30 days)`;
+  return `Paid ${VIP_PRICE_LABEL} (lifetime)`;
 }
 
 function MemberRow({ member }) {

@@ -2,7 +2,7 @@
 
 A creator site with free and VIP creators. Built with Next.js and
 PostgreSQL. Videos and photos are stored on Cloudflare R2, and VIP
-memberships are sold with PayMeGate for $20 (30-day access per payment).
+memberships are sold with PayMeGate for **$19.99 lifetime** access.
 
 Ads (JuicyAds) are kept as part of the arrangement for using this code.
 
@@ -29,12 +29,12 @@ Ads (JuicyAds) are kept as part of the arrangement for using this code.
 **Admin panel** (`/admin`)
 - Stats, uploads (chunked, background processing with ffmpeg), creator management,
   VIP members list.
-- VIP is granted for 30 days per successful PayMeGate payment.
+- VIP is **permanent** after a successful PayMeGate payment of $19.99.
+- Default admin username is `admin` (set via `ADMIN_USERNAME` before first start).
 
 **VIP**
-- "Get VIP" creates a PayMeGate order ($20) and redirects to checkout.
-- On successful payment (webhook), the buyer gets 30 days of VIP and can create their account.
-- Renewals are handled by creating a new order when access is close to expiring.
+- "Get VIP" creates a PayMeGate order ($19.99) and redirects to checkout.
+- On successful payment (webhook), the buyer gets **lifetime VIP** and can create their account.
 - Members manage their account at `/account`.
 
 ## Put it online
@@ -53,3 +53,7 @@ npm run dev
 ```
 
 Ads are intentionally left in (JuicyAds zones). Do not remove them if this code is being used under the original arrangement.
+
+## Using an existing R2 bucket
+
+You can point this site at an existing Cloudflare R2 bucket that already has content by setting the same `R2_*` environment variables. You will also need the corresponding `creators` and `media` database rows (either share the same database or import a dump of those tables).
