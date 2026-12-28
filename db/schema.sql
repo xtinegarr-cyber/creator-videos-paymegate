@@ -1,4 +1,5 @@
 -- Safe to run on every start: everything uses IF NOT EXISTS.
+-- Reddit claims and admin notepad have been removed.
 
 CREATE TABLE IF NOT EXISTS users (
   id            BIGSERIAL PRIMARY KEY,
@@ -6,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   email         TEXT,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
-  -- VIP until this timestamp (set to now() + 30 days on successful payment).
+  -- VIP until this timestamp (set to now() + 30 days on successful PayMeGate payment).
   vip_until     TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (username IS NOT NULL OR email IS NOT NULL)
@@ -18,7 +19,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
 -- Paid PayMeGate orders, so a buyer's account can be created after paying.
 CREATE TABLE IF NOT EXISTS vip_orders (
   order_id        TEXT PRIMARY KEY,
-  external_id     TEXT,
+  external_id     TEXT UNIQUE,
   email           TEXT,
   amount          NUMERIC,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -76,19 +77,6 @@ CREATE TABLE IF NOT EXISTS creator_views (
   PRIMARY KEY (creator_id, visitor_hash, view_date)
 );
 CREATE INDEX IF NOT EXISTS creator_views_date_idx ON creator_views (view_date);
-
-CREATE TABLE IF NOT EXISTS reddit_claims (
-  id            BIGSERIAL PRIMARY KEY,
-  ref_code      TEXT NOT NULL,
-  post_id       TEXT,
-  post_url      TEXT NOT NULL,
-  reddit_author TEXT,
-  status        TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
-  note          TEXT,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  approved_at   TIMESTAMPTZ,
-  pass_until    TIMESTAMPTZ
-);
 
 CREATE TABLE IF NOT EXISTS app_settings (
   key        TEXT PRIMARY KEY,
