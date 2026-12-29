@@ -16,7 +16,8 @@ const ERRORS = {
   setup: "VIP checkout isn’t switched on yet. Check back soon.",
 };
 
-export default function VipView({ viewer, priceLabel, configured, error }) {
+export default function VipView({ viewer, priceLabel, configured, error, detail }) {
+  const errorMsg = error === "checkout" && detail ? `${ERRORS.checkout} (${detail})` : ERRORS[error];
   return (
     <>
       <SiteHeader viewer={viewer} />
@@ -79,7 +80,7 @@ export default function VipView({ viewer, priceLabel, configured, error }) {
                 </li>
               </ol>
               {!configured && <FormNotice message={ERRORS.setup} />}
-              {configured && <FormError message={ERRORS[error]} />}
+              {configured && <FormError message={errorMsg} />}
               <GetVipButton className="h-12 w-full px-6">Get VIP for {priceLabel}</GetVipButton>
               {!viewer && (
                 <p className="text-center text-sm text-muted">
