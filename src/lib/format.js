@@ -7,23 +7,18 @@ const compact = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
-/** 950 -> "950 views", 12_400 -> "12.4K views", 1 -> "1 view" */
 export function formatViews(count) {
   const n = Number(count) || 0;
   const label = n === 1 ? "view" : "views";
   return `${n < 1000 ? n : compact.format(n)} ${label}`;
 }
 
-/** True during the first 72 hours after a creator profile is created. */
 export function isNew(createdAt, now = Date.now()) {
   const created = new Date(createdAt).getTime();
   if (Number.isNaN(created)) return false;
   return now - created < NEW_BADGE_HOURS * 60 * 60 * 1000;
 }
 
-/**
- * A creator's web address: "gamercool 123" -> "gamercool_123".
- */
 export function slugify(name) {
   const slug = String(name)
     .normalize("NFKD")
@@ -102,6 +97,23 @@ export function initials(name) {
 }
 
 export const TITLE_MAX = 120;
+
+const FILE_NAME_NOISE = new Set(
+  "img image vid video mov mvi dsc dscn dcim pxl gopr gh screen recording screenrecording rpreplay record trim trimmed clip copy final edit edited untitled new file snapchat tiktok whatsapp signal telegram imovie capcut export at pm am".split(" "),
+);
+
+export function titleFromFileName(fileName) {
+  let text = String(fileName || "").replace(/\.[a-z0-9]{2,5}$/i, "");
+  text = text.replace(/[_.]+/g, " ").replace(/(\p{L})-(?=\p{L})/gu, "$1 ").replace(/\s+/g, " ").trim();
+  const meaningful = text
+    .toLowerCase()
+    .split(/[\s\-–—,()[\]{}!?]+/)
+    .filter((chunk) => !(/^[a-f0-9]{6,}$/.test(chunk) && /\d/.test(chunk)))
+    .map((chunk) => chunk.replace(/[^\p{L}]+/gu, ""))
+    .filter((word) => word.length >= 2 && !FILE_NAME_NOISE.has(word));
+  if (meaningful.join("").length < 3) return null;
+  return cleanTitle(text.charAt(0).toUpperCase() + text.slice(1));
+}
 
 export function cleanTitle(value) {
   const text = String(value ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX).trim();
