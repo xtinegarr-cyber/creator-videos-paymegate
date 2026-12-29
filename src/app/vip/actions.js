@@ -19,7 +19,8 @@ export async function startCheckoutAction() {
     url = await createVipOrder(viewer, await siteUrl());
   } catch (err) {
     console.error("PayMeGate checkout failed:", err);
-    redirect("/vip?error=checkout");
+    const msg = encodeURIComponent(String(err?.message || "unknown").slice(0, 200));
+    redirect(`/vip?error=checkout&detail=${msg}`);
   }
   redirect(url);
 }

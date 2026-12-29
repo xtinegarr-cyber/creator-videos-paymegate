@@ -8,14 +8,17 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: `Get VIP – ${SITE_NAME}` };
 
 export default async function VipPage({ searchParams }) {
-  const { error } = await searchParams;
+  const { error, detail } = await searchParams;
   const viewer = await getViewer();
+  const errText = typeof error === "string" ? error : null;
+  const detailText = typeof detail === "string" ? detail : null;
   return (
     <VipView
       viewer={viewer}
       priceLabel={VIP_PRICE_LABEL}
       configured={paymegateConfigured()}
-      error={typeof error === "string" ? error : null}
+      error={errText}
+      detail={detailText}
     />
   );
 }
