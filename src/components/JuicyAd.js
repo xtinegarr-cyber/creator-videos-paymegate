@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react";
 /**
  * JuicyAds banner. Pass zoneId + optional width/height.
  * Defaults to 300x250.
- * Zone IDs kept as part of the arrangement for using this codebase.
  */
 export default function JuicyAd({ zoneId = 1140253, width = 300, height = 250, className = "" }) {
   const ref = useRef(null);

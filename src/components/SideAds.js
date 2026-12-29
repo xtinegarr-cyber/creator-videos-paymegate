@@ -6,7 +6,6 @@ import JuicyAd from "./JuicyAd";
  * Fixed left + right 300x250 ads on large screens.
  * Only shown to non-VIP users. Hidden on smaller screens so they don't crowd the content.
  * Uses zone 1140345 (300x250) so the sold zone isn't the only one serving.
- * Zone IDs kept as part of the arrangement for using this codebase.
  */
 export default function SideAds({ isVip }) {
   if (isVip) return null;
