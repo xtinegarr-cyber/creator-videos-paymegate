@@ -1,7 +1,5 @@
 // PayMeGate order creation and handling for $19.99 lifetime VIP.
-// Docs: https://www.paymegate.com/developers/api
-
-import { createUser, findUserById, grantLifetimeVip, saveOrder, getOrder, markOrderClaimed, deleteMember } from "./members";
+import { createUser, findUserById, grantLifetimeVip, saveOrder, getOrder, markOrderClaimed, markOrderPaid, deleteMember } from "./members";
 import { VIP_PRICE_LABEL } from "./vip";
 
 const API_BASE = "https://api.paymegate.com";
@@ -28,9 +26,6 @@ async function api(path, options = {}) {
   return json.data ?? json;
 }
 
-/**
- * Starts a $19.99 lifetime VIP order and returns the PayMeGate checkout URL.
- */
 export async function createVipOrder(viewer, baseUrl) {
   const externalId = `vip-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const body = {
@@ -40,7 +35,6 @@ export async function createVipOrder(viewer, baseUrl) {
     description: `LatinaLeaks VIP - Lifetime (${VIP_PRICE_LABEL})`,
     externalId,
     backUrl: `${baseUrl}/vip/success?order_id=${externalId}`,
-    // PayMeGate requires customer to be an object even for guest checkout.
     customer: {
       email: viewer?.email || "guest@latinaleaks.com",
     },
@@ -63,13 +57,11 @@ export async function createVipOrder(viewer, baseUrl) {
   return checkoutUrl;
 }
 
-/**
- * Handles a paid order from the webhook.
- * Grants permanent VIP.
- */
 export async function handlePaidOrder(payload) {
   const externalId = payload.externalId || payload.order?.externalId;
   if (!externalId) return null;
+
+  await markOrderPaid(externalId);
 
   const order = await getOrder(externalId);
   if (!order || order.claimed_at) return order;
@@ -82,12 +74,10 @@ export async function handlePaidOrder(payload) {
   return getOrder(externalId);
 }
 
-/**
- * After paying: creates the buyer's login with permanent VIP.
- */
 export async function claimOrder({ externalId, email, password }) {
   const order = await getOrder(externalId);
   if (!order) return { error: "We couldn't find a finished payment for this link." };
+  if (!order.paid_at) return { error: "Payment hasn't been confirmed yet. Wait a minute and refresh this page." };
   if (order.claimed_at) {
     return { error: "An account was already created with this payment. Log in with your email instead." };
   }

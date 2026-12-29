@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS users (
   email         TEXT,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
-  -- Permanent VIP when true (set on successful payment). vip_until kept for any admin-added temporary access.
   vip_lifetime  BOOLEAN NOT NULL DEFAULT false,
   vip_until     TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -26,9 +25,11 @@ CREATE TABLE IF NOT EXISTS vip_orders (
   email           TEXT,
   amount          NUMERIC,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  paid_at         TIMESTAMPTZ,
   claimed_by      BIGINT REFERENCES users(id) ON DELETE SET NULL,
   claimed_at      TIMESTAMPTZ
 );
+ALTER TABLE vip_orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS sessions (
   id         TEXT PRIMARY KEY,

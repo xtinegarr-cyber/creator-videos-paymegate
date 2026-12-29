@@ -30,7 +30,6 @@ const browseButton = (
 export default async function VipSuccessPage({ searchParams }) {
   const { order_id: orderId = "" } = await searchParams;
   const viewer = await getViewer();
-  const here = `/vip/success?order_id=${encodeURIComponent(orderId)}`;
 
   let order = null;
   if (orderId && paymegateConfigured()) {
@@ -41,6 +40,7 @@ export default async function VipSuccessPage({ searchParams }) {
     }
   }
   const claimedByViewer = order?.claimed_by && viewer && Number(order.claimed_by) === viewer.id;
+  const isPaid = Boolean(order?.paid_at);
 
   let content;
   if (claimedByViewer || (viewer?.isVip && !order)) {
@@ -60,6 +60,19 @@ export default async function VipSuccessPage({ searchParams }) {
         }
       >
         We couldn’t find a completed payment for this link. If you were charged, contact us on Discord or Telegram.
+      </Message>
+    );
+  } else if (!isPaid) {
+    content = (
+      <Message
+        title="Waiting for payment"
+        action={
+          <Link href="/vip" className="btn-vip h-12 px-7">
+            Back to VIP
+          </Link>
+        }
+      >
+        Payment hasn’t been confirmed yet. If you just paid, wait a minute and refresh this page.
       </Message>
     );
   } else if (order.claimed_at) {

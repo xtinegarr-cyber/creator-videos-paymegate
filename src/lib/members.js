@@ -12,10 +12,6 @@ export function findUserById(id) {
   return queryOne("SELECT * FROM users WHERE id = $1", [id]);
 }
 
-/**
- * Creates a member account. Returns null if the username or email already belongs to someone.
- * lifetime: true = permanent VIP (for paid users).
- */
 export async function createUser({
   username = null,
   email = null,
@@ -32,7 +28,6 @@ export async function createUser({
   );
 }
 
-/** Everyone who has or had VIP, newest first, for the admin panel. */
 export function listVipMembers() {
   return query(
     `SELECT id, username, email, vip_until, vip_lifetime, created_at,
@@ -48,7 +43,6 @@ export async function deleteMember(id) {
   await query("DELETE FROM users WHERE id = $1 AND role = 'member'", [id]);
 }
 
-/** Grants permanent VIP to an existing member. */
 export async function grantLifetimeVip(userId) {
   await query(
     `UPDATE users SET vip_lifetime = true WHERE id = $1 AND role = 'member'`,
@@ -56,9 +50,6 @@ export async function grantLifetimeVip(userId) {
   );
 }
 
-// ---- Paid orders waiting for the buyer to create their account ----
-
-/** Remembers a paid order. Safe to call more than once. */
 export function saveOrder({ orderId, externalId, email, amount }) {
   return query(
     `INSERT INTO vip_orders (order_id, external_id, email, amount)
@@ -72,22 +63,28 @@ export function getOrder(externalId) {
   return queryOne("SELECT * FROM vip_orders WHERE external_id = $1", [externalId]);
 }
 
-/** Marks an order as used. False if someone already used it. */
+/** Marks an order as paid (called by the webhook). */
+export async function markOrderPaid(externalId) {
+  await query(
+    `UPDATE vip_orders SET paid_at = now() WHERE external_id = $1 AND paid_at IS NULL`,
+    [externalId],
+  );
+}
+
 export async function markOrderClaimed(externalId, userId) {
   const rows = await query(
     `UPDATE vip_orders SET claimed_by = $2, claimed_at = now()
-      WHERE external_id = $1 AND claimed_at IS NULL
+      WHERE external_id = $1 AND claimed_at IS NULL AND paid_at IS NOT NULL
       RETURNING external_id`,
     [externalId, userId],
   );
   return rows.length > 0;
 }
 
-/** People who paid but haven't created their login yet. */
 export function listUnclaimedOrders() {
   return query(
     `SELECT external_id, email, created_at FROM vip_orders
-      WHERE claimed_at IS NULL
+      WHERE claimed_at IS NULL AND paid_at IS NOT NULL
       ORDER BY created_at DESC
       LIMIT 50`,
   );
