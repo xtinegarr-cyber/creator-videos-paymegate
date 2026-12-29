@@ -25,7 +25,6 @@ async function api(path, options = {}) {
     throw new Error(`PayMeGate ${path} failed: ${res.status} ${text}`);
   }
   const json = await res.json();
-  // API wraps results in { success, data }
   return json.data ?? json;
 }
 
@@ -41,12 +40,15 @@ export async function createVipOrder(viewer, baseUrl) {
     description: `LatinaLeaks VIP - Lifetime (${VIP_PRICE_LABEL})`,
     externalId,
     backUrl: `${baseUrl}/vip/success?order_id=${externalId}`,
+    // PayMeGate requires customer to be an object even for guest checkout.
+    customer: {
+      email: viewer?.email || "guest@latinaleaks.com",
+    },
     metadata: {
       type: "vip",
       userId: viewer ? String(viewer.id) : null,
     },
   };
-  if (viewer?.email) body.customer = { email: viewer.email };
 
   const data = await api("/v1/orders", { method: "POST", body: JSON.stringify(body) });
   const checkoutUrl = data.checkoutUrl;
