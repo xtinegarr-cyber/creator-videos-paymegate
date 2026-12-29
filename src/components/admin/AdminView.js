@@ -3,12 +3,9 @@ import { FiTrash2 } from "react-icons/fi";
 import SiteHeader from "../SiteHeader";
 import CreatorImage from "../CreatorImage";
 import { ChangePhotoButton, CreateCreatorForm } from "./CreatorForms";
-import MemberForm from "./MemberForm";
 import ConfirmButton from "./ConfirmButton";
-import CopyLink from "./CopyLink";
-import { deleteCreatorAction, deleteMemberAction, setTierAction, setCreatorTagsAction } from "@/app/admin/actions";
+import { deleteCreatorAction, setTierAction, setCreatorTagsAction } from "@/app/admin/actions";
 import { formatDate, formatViews } from "@/lib/format";
-import { VIP_PRICE_LABEL } from "@/lib/vip";
 
 function Section({ id, title, description, children }) {
   return (
@@ -113,73 +110,13 @@ function CreatorRow({ creator, storageReady }) {
   );
 }
 
-function vipLabel(m) {
-  if (m.lifetime) return { label: "Lifetime VIP", tone: "text-[#9be4b8]" };
-  if (m.active) return { label: `Until ${formatDate(m.vipUntil)}`, tone: "text-[#9be4b8]" };
-  return { label: m.vipUntil ? `Ended ${formatDate(m.vipUntil)}` : "No VIP", tone: "text-muted" };
-}
-
-function paymentLabel(m) {
-  if (!m.viaPayment) return "Added by admin";
-  return `Paid ${VIP_PRICE_LABEL} (lifetime)`;
-}
-
-function MemberRow({ member }) {
-  const vip = vipLabel(member);
-  return (
-    <tr className="border-t border-line">
-      <td className="max-w-[16rem] truncate py-3 pl-2 pr-4 font-semibold">{member.login}</td>
-      <td className={`py-3 pr-4 ${vip.tone}`}>{vip.label}</td>
-      <td className="py-3 pr-4 text-muted">{paymentLabel(member)}</td>
-      <td className="py-3 pr-4 text-muted">{formatDate(member.createdAt)}</td>
-      <td className="py-3 pr-2 text-right">
-        <form action={deleteMemberAction}>
-          <input type="hidden" name="userId" value={member.id} />
-          <ConfirmButton
-            message={`Remove ${member.login}? Their account is deleted and they lose VIP.`}
-            pendingLabel="Removing…"
-            className="text-sm font-semibold text-muted hover:text-rose"
-          >
-            Remove
-          </ConfirmButton>
-        </form>
-      </td>
-    </tr>
-  );
-}
-
-function PendingOrders({ orders }) {
-  if (!orders.length) return null;
-  return (
-    <div className="mt-8 rounded-2xl border border-gold/25 bg-gold/[0.05] p-4">
-      <h3 className="font-bold">Paid, but haven’t created their login yet</h3>
-      <p className="mt-1 text-sm text-muted">
-        If someone closed the page after paying, send them their link. It lets them create their account once.
-      </p>
-      <ul className="mt-4 space-y-3">
-        {orders.map((o) => (
-          <li key={o.orderId} className="grid gap-2 text-sm sm:grid-cols-[minmax(0,14rem)_7rem_1fr] sm:items-center">
-            <span className="truncate font-semibold">{o.email || "No email"}</span>
-            <span className="text-muted">Paid {formatDate(o.createdAt)}</span>
-            <CopyLink url={o.setupUrl} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export default function AdminView({
   viewer,
   stats,
   creators,
-  members,
-  pendingOrders = [],
   storageReady,
   paymegateReady,
 }) {
-  const activeMembers = members.filter((m) => m.active).length;
-
   return (
     <>
       <SiteHeader viewer={viewer} />
@@ -189,12 +126,11 @@ export default function AdminView({
           <p className="mt-1 text-muted">Logged in as {viewer.username}.</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="Creators" value={stats.creators} />
           <Stat label="Total views" value={Number(stats.views).toLocaleString()} />
           <Stat label="Views this week" value={stats.views_7d.toLocaleString()} />
           <Stat label="Uploads" value={stats.media} />
-          <Stat label="Active VIP members" value={stats.vip_members} />
         </div>
 
         <SetupWarning storageReady={storageReady} paymegateReady={paymegateReady} />
@@ -210,33 +146,6 @@ export default function AdminView({
               <CreatorRow key={c.id} creator={c} storageReady={storageReady} />
             ))}
           </ul>
-        </Section>
-
-        <Section
-          id="members-heading"
-          title="VIP members"
-          description={`${activeMembers} active.`}
-        >
-          <MemberForm />
-          <PendingOrders orders={pendingOrders} />
-          <div className="mt-8 overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-left text-sm">
-              <thead>
-                <tr className="text-xs uppercase tracking-wide text-muted">
-                  <th className="pb-2 pl-2 font-semibold">Login</th>
-                  <th className="pb-2 font-semibold">VIP</th>
-                  <th className="pb-2 font-semibold">Payment</th>
-                  <th className="pb-2 font-semibold">Joined</th>
-                  <th className="pb-2 pr-2 text-right font-semibold"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((m) => (
-                  <MemberRow key={m.id} member={m} />
-                ))}
-              </tbody>
-            </table>
-          </div>
         </Section>
       </main>
     </>
