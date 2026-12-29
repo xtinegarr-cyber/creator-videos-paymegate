@@ -19,7 +19,7 @@ function video(site, m) {
   return [
     "<video:video>",
     `<video:thumbnail_loc>${esc(`${site}/media/${m.id}/thumb`)}</video:thumbnail_loc>`,
-    `<video:title>${esc(displayTitle(titleOf(m), m.creator_name, m.kind))}</video:title>",
+    `<video:title>${esc(displayTitle(titleOf(m), m.creator_name, m.kind))}</video:title>`,
     `<video:description>${esc(mediaDescription(m).slice(0, 2048))}</video:description>`,
     `<video:content_loc>${esc(`${site}/media/${m.id}/video`)}</video:content_loc>`,
     seconds >= 1 && seconds <= 28800 ? `<video:duration>${seconds}</video:duration>` : "",
