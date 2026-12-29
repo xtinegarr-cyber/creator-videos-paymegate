@@ -2,7 +2,6 @@ import Link from "next/link";
 import { FiTrash2 } from "react-icons/fi";
 import SiteHeader from "../SiteHeader";
 import CreatorImage from "../CreatorImage";
-import UploadPanel from "./UploadPanel";
 import { ChangePhotoButton, CreateCreatorForm } from "./CreatorForms";
 import MemberForm from "./MemberForm";
 import ConfirmButton from "./ConfirmButton";
@@ -179,7 +178,6 @@ export default function AdminView({
   storageReady,
   paymegateReady,
 }) {
-  const uploadCreators = creators.map(({ id, name, tier, imageUrl }) => ({ id, name, tier, imageUrl }));
   const activeMembers = members.filter((m) => m.active).length;
 
   return (
@@ -200,14 +198,6 @@ export default function AdminView({
         </div>
 
         <SetupWarning storageReady={storageReady} paymegateReady={paymegateReady} />
-
-        <Section
-          id="upload-heading"
-          title="Upload videos and photos"
-          description="Choose a creator, then drop files. Videos and photos are processed in the background."
-        >
-          <UploadPanel creators={uploadCreators} storageReady={storageReady} />
-        </Section>
 
         <Section
           id="creators-heading"
