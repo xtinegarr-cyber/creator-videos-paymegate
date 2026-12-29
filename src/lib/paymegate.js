@@ -24,7 +24,9 @@ async function api(path, options = {}) {
     const text = await res.text();
     throw new Error(`PayMeGate ${path} failed: ${res.status} ${text}`);
   }
-  return res.json();
+  const json = await res.json();
+  // API wraps results in { success, data }
+  return json.data ?? json;
 }
 
 /**
@@ -33,7 +35,7 @@ async function api(path, options = {}) {
 export async function createVipOrder(viewer, baseUrl) {
   const externalId = `vip-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const body = {
-    amount: VIP_AMOUNT,
+    amount: String(VIP_AMOUNT),
     currency: "USD",
     paymentMethodsKeys: ["*"],
     description: `LatinaLeaks VIP - Lifetime (${VIP_PRICE_LABEL})`,
@@ -47,8 +49,16 @@ export async function createVipOrder(viewer, baseUrl) {
   if (viewer?.email) body.customer = { email: viewer.email };
 
   const data = await api("/v1/orders", { method: "POST", body: JSON.stringify(body) });
-  await saveOrder({ orderId: data.order?.id || externalId, externalId, email: viewer?.email || null, amount: VIP_AMOUNT });
-  return data.checkoutUrl;
+  const checkoutUrl = data.checkoutUrl;
+  if (!checkoutUrl) throw new Error("PayMeGate did not return a checkout URL");
+
+  await saveOrder({
+    orderId: data.orderUUID || externalId,
+    externalId,
+    email: viewer?.email || null,
+    amount: VIP_AMOUNT,
+  });
+  return checkoutUrl;
 }
 
 /**

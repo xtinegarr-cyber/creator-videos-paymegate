@@ -1,6 +1,6 @@
 // PayMeGate calls this when an order is paid (order.paid event).
 // Configure the webhook URL in your PayMeGate dashboard:
-// https://YOUR-SITE/api/paymegate/webhook
+// https://latinaleaks.com/api/paymegate/webhook
 import { handlePaidOrder, paymegateConfigured } from "@/lib/paymegate";
 
 export async function POST(request) {
@@ -8,8 +8,6 @@ export async function POST(request) {
     return new Response("PayMeGate is not configured.", { status: 503 });
   }
 
-  // Optional: verify signature if PAYMEGATE_WEBHOOK_SECRET is set
-  // (check current PayMeGate docs for exact header/signature format)
   const body = await request.text();
   let payload;
   try {
@@ -18,7 +16,9 @@ export async function POST(request) {
     return new Response("Invalid JSON.", { status: 400 });
   }
 
-  if (payload.event !== "order.paid" && !payload.order?.status === "PAID") {
+  // Docs show type: "order.paid" and status: "PAID"
+  const isPaid = payload.type === "order.paid" || payload.event === "order.paid" || payload.status === "PAID";
+  if (!isPaid) {
     return Response.json({ received: true });
   }
 
